@@ -1,0 +1,145 @@
+version: '3.8'
+
+services:
+
+  # ─────────────────────────────────────────
+  # Zookeeper
+  # ─────────────────────────────────────────
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - iis-net
+
+  # ─────────────────────────────────────────
+  # Kafka Broker
+  # ─────────────────────────────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 24        # 로그 보관 24시간
+      KAFKA_LOG_RETENTION_BYTES: 10737418240  # 최대 10GB
+    networks:
+      - iis-net
+
+  # ─────────────────────────────────────────
+  # Kafka 토픽 초기화
+  # ─────────────────────────────────────────
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: kafka-init
+    depends_on:
+      - kafka
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "
+      echo 'Waiting for Kafka...'
+      sleep 10
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic iis-logs-raw        --partitions 3 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic iis-logs-aggregated --partitions 3 --replication-factor 1
+      kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic iis-alerts          --partitions 1 --replication-factor 1
+      echo 'Topics created!'
+      kafka-topics --bootstrap-server kafka:29092 --list
+      "
+    networks:
+      - iis-net
+
+  # ─────────────────────────────────────────
+  # Schema Registry (ksqlDB 필요)
+  # ─────────────────────────────────────────
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.0
+    container_name: schema-registry
+    depends_on:
+      - kafka
+    ports:
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    networks:
+      - iis-net
+
+  # ─────────────────────────────────────────
+  # ksqlDB Server
+  # ─────────────────────────────────────────
+  ksqldb-server:
+    image: confluentinc/ksqldb-server:0.29.0
+    container_name: ksqldb-server
+    depends_on:
+      - kafka
+      - schema-registry
+    ports:
+      - "8088:8088"
+    environment:
+      KSQL_LISTENERS: http://0.0.0.0:8088
+      KSQL_BOOTSTRAP_SERVERS: kafka:29092
+      KSQL_KSQL_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      KSQL_KSQL_LOGGING_PROCESSING_STREAM_AUTO_CREATE: "true"
+      KSQL_KSQL_LOGGING_PROCESSING_TOPIC_AUTO_CREATE: "true"
+      KSQL_KSQL_QUERIES_FILE: /etc/ksql/queries.sql
+    volumes:
+      - ./ksqldb/queries.sql:/etc/ksql/queries.sql
+    networks:
+      - iis-net
+
+  # ─────────────────────────────────────────
+  # ksqlDB CLI (선택, 디버깅용)
+  # ─────────────────────────────────────────
+  ksqldb-cli:
+    image: confluentinc/ksqldb-cli:0.29.0
+    container_name: ksqldb-cli
+    depends_on:
+      - ksqldb-server
+    entrypoint: /bin/sh
+    tty: true
+    networks:
+      - iis-net
+
+  # ─────────────────────────────────────────
+  # Grafana OSS
+  # ─────────────────────────────────────────
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: grafana
+    depends_on:
+      - ksqldb-server
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin1234
+      GF_INSTALL_PLUGINS: yesoreyeram-infinity-datasource  # ksqlDB REST 연동용
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - iis-net
+
+# ─────────────────────────────────────────
+# Volume & Network
+# ─────────────────────────────────────────
+volumes:
+  grafana-data:
+
+networks:
+  iis-net:
+    driver: bridge

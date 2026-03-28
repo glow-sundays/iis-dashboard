@@ -1,0 +1,10 @@
+apiVersion: 1
+
+datasources:
+  - name: ksqlDB
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    url: http://ksqldb-server:8088
+    isDefault: true
+    jsonData:
+      tlsSkipVerify: true

@@ -1,0 +1,391 @@
+{
+  "title": "IIS Server Dashboard",
+  "uid": "iis-main",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "browser",
+  "tags": ["iis", "kafka", "ksqldb"],
+
+  "panels": [
+
+    {
+      "id": 1,
+      "title": "초당 요청수 (RPS)",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 500 },
+              { "color": "red", "value": 1000 }
+            ]
+          }
+        }
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT total_requests / 60 AS rps FROM stats_per_minute LIMIT 1;\", \"streamsProperties\": {}}",
+        "root_selector": "$..[?(@.rps)]",
+        "columns": [{ "selector": "rps", "text": "RPS", "type": "number" }]
+      }]
+    },
+
+    {
+      "id": 2,
+      "title": "평균 응답시간 (ms)",
+      "type": "stat",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 500 },
+              { "color": "red", "value": 2000 }
+            ]
+          }
+        }
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT avg_response_ms FROM stats_per_minute LIMIT 1;\"}",
+        "root_selector": "$..[?(@.avg_response_ms)]",
+        "columns": [{ "selector": "avg_response_ms", "text": "Avg Response", "type": "number" }]
+      }]
+    },
+
+    {
+      "id": 3,
+      "title": "5xx 에러 수",
+      "type": "stat",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 10 },
+              { "color": "red", "value": 50 }
+            ]
+          }
+        }
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT error_count_5xx FROM stats_per_minute LIMIT 1;\"}",
+        "root_selector": "$..[?(@.error_count_5xx)]",
+        "columns": [{ "selector": "error_count_5xx", "text": "5xx Errors", "type": "number" }]
+      }]
+    },
+
+    {
+      "id": 4,
+      "title": "4xx 에러 수",
+      "type": "stat",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 50 },
+              { "color": "red", "value": 200 }
+            ]
+          }
+        }
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT error_count_4xx FROM stats_per_minute LIMIT 1;\"}",
+        "root_selector": "$..[?(@.error_count_4xx)]",
+        "columns": [{ "selector": "error_count_4xx", "text": "4xx Errors", "type": "number" }]
+      }]
+    },
+
+    {
+      "id": 5,
+      "title": "활성 알림",
+      "type": "stat",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+
+    {
+      "id": 6,
+      "title": "요청수 / 에러율 추이",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 4, "w": 16, "h": 8 },
+      "options": {
+        "tooltip": { "mode": "multi" },
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": { "unit": "short" },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "5xx Errors" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
+              { "id": "custom.fillOpacity", "value": 20 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "4xx Errors" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }
+            ]
+          }
+        ]
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT window_start, total_requests, error_count_5xx, error_count_4xx FROM stats_per_minute;\"}",
+        "root_selector": "$[*]",
+        "columns": [
+          { "selector": "window_start", "text": "Time",        "type": "timestamp_epoch_s" },
+          { "selector": "total_requests", "text": "Total Req", "type": "number" },
+          { "selector": "error_count_5xx","text": "5xx Errors","type": "number" },
+          { "selector": "error_count_4xx","text": "4xx Errors","type": "number" }
+        ]
+      }]
+    },
+
+    {
+      "id": 7,
+      "title": "HTTP 상태코드 분포",
+      "type": "piechart",
+      "gridPos": { "x": 16, "y": 4, "w": 8, "h": 8 },
+      "options": {
+        "pieType": "donut",
+        "legend": { "displayMode": "table", "placement": "right" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT status, cnt FROM stats_per_status LIMIT 20;\"}",
+        "root_selector": "$[*]",
+        "columns": [
+          { "selector": "status", "text": "Status Code", "type": "string" },
+          { "selector": "cnt",    "text": "Count",       "type": "number" }
+        ]
+      }]
+    },
+
+    {
+      "id": 8,
+      "title": "Top 10 URI (요청 많은 순)",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "options": {
+        "sortBy": [{ "displayName": "요청수", "desc": true }],
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "요청수" },
+            "properties": [
+              { "id": "custom.width", "value": 120 },
+              { "id": "custom.displayMode", "value": "color-background" },
+              { "id": "thresholds", "value": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "blue", "value": null },
+                  { "color": "orange", "value": 1000 },
+                  { "color": "red", "value": 5000 }
+                ]
+              }}
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "평균 응답(ms)" },
+            "properties": [{ "id": "unit", "value": "ms" }]
+          }
+        ]
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT uri, request_count, avg_response_ms FROM stats_per_uri ORDER BY request_count DESC LIMIT 10;\"}",
+        "root_selector": "$[*]",
+        "columns": [
+          { "selector": "uri",             "text": "URI",          "type": "string" },
+          { "selector": "request_count",   "text": "요청수",        "type": "number" },
+          { "selector": "avg_response_ms", "text": "평균 응답(ms)", "type": "number" }
+        ]
+      }]
+    },
+
+    {
+      "id": 9,
+      "title": "Top 10 IP (의심 IP 탐지)",
+      "type": "table",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "options": {
+        "sortBy": [{ "displayName": "요청수", "desc": true }]
+      },
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "요청수" },
+            "properties": [
+              { "id": "custom.width", "value": 120 },
+              { "id": "custom.displayMode", "value": "color-background" },
+              { "id": "thresholds", "value": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 50 },
+                  { "color": "red", "value": 100 }
+                ]
+              }}
+            ]
+          }
+        ]
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT client_ip, request_count FROM stats_per_ip ORDER BY request_count DESC LIMIT 10;\"}",
+        "root_selector": "$[*]",
+        "columns": [
+          { "selector": "client_ip",     "text": "IP 주소", "type": "string" },
+          { "selector": "request_count", "text": "요청수",  "type": "number" }
+        ]
+      }]
+    },
+
+    {
+      "id": 10,
+      "title": "평균 응답시간 추이 (ms)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 8 },
+      "options": {
+        "tooltip": { "mode": "single" },
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": { "mode": "palette-classic" },
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [{
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "type": "json",
+        "url": "http://ksqldb-server:8088/query",
+        "method": "POST",
+        "body": "{\"ksql\": \"SELECT window_start, avg_response_ms FROM stats_per_minute;\"}",
+        "root_selector": "$[*]",
+        "columns": [
+          { "selector": "window_start",   "text": "Time",         "type": "timestamp_epoch_s" },
+          { "selector": "avg_response_ms","text": "Avg 응답(ms)", "type": "number" }
+        ]
+      }]
+    }
+
+  ],
+
+  "templating": {
+    "list": [
+      {
+        "name": "interval",
+        "type": "interval",
+        "label": "집계 간격",
+        "options": [
+          { "text": "1m",  "value": "1m",  "selected": true },
+          { "text": "5m",  "value": "5m" },
+          { "text": "15m", "value": "15m" }
+        ]
+      }
+    ]
+  },
+
+  "annotations": {
+    "list": [
+      {
+        "name": "이상 감지 알림",
+        "datasource": { "type": "yesoreyeram-infinity-datasource" },
+        "enable": true,
+        "iconColor": "red",
+        "target": {
+          "type": "json",
+          "url": "http://ksqldb-server:8088/query",
+          "method": "POST",
+          "body": "{\"ksql\": \"SELECT client_ip, request_count, alert_type FROM iis_alerts LIMIT 20;\"}"
+        }
+      }
+    ]
+  }
+}
